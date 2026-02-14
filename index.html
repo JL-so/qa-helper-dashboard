@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>QA Helper Dashboard</title>
+  <meta name="description" content="QA Helper Dashboard — инструменты QA: баг-репорты, чек-листы, severity/priority, метрики, заметки." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+  <!-- Top bar -->
+  <header class="topbar">
+    <div class="brand" aria-label="QA Helper Dashboard">
+      <div class="brand__logo" aria-hidden="true">QA</div>
+      <div class="brand__text">
+        <div class="brand__title">QA Helper Dashboard</div>
+        <div class="brand__subtitle">Локально • Без фреймворков • DOM + localStorage</div>
+      </div>
+    </div>
+
+    <div class="topbar__actions">
+      <div class="searchbox">
+        <span class="searchbox__icon" aria-hidden="true">⌕</span>
+        <input id="globalSearch" class="searchbox__input" type="search" placeholder="Поиск по чек-листу и заметкам…" autocomplete="off" />
+      </div>
+
+      <button class="btn btn--ghost" id="exportBtn" type="button" title="Экспорт всех данных в JSON">Экспорт</button>
+      <label class="btn btn--ghost btn--file" title="Импорт данных из JSON">
+        Импорт
+        <input id="importFile" type="file" accept="application/json" />
+      </label>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- Sidebar navigation -->
+    <aside class="sidebar">
+      <nav class="nav" id="nav" aria-label="Навигация">
+        <button class="nav__item is-active" data-route="bug-generator" type="button">
+          <span class="nav__dot" aria-hidden="true"></span>
+          Генератор баг-репорта
+        </button>
+        <button class="nav__item" data-route="testcase-checklist" type="button">
+          <span class="nav__dot" aria-hidden="true"></span>
+          Чек-лист тест-кейсов
+        </button>
+        <button class="nav__item" data-route="severity-helper" type="button">
+          <span class="nav__dot" aria-hidden="true"></span>
+          Помощник Severity/Priority
+        </button>
+        <button class="nav__item" data-route="metrics" type="button">
+          <span class="nav__dot" aria-hidden="true"></span>
+          Метрики
+        </button>
+        <button class="nav__item" data-route="notes" type="button">
+          <span class="nav__dot" aria-hidden="true"></span>
+          Заметки QA
+        </button>
+      </nav>
+
+      <section class="sidebarCard" aria-label="Статистика">
+        <div class="sidebarCard__title">Статистика</div>
+        <div class="stats">
+          <div class="stat">
+            <div class="stat__num" id="statChecklist">0</div>
+            <div class="stat__label">чек-лист</div>
+          </div>
+          <div class="stat">
+            <div class="stat__num" id="statNotes">0</div>
+            <div class="stat__label">заметок</div>
+          </div>
+          <div class="stat">
+            <div class="stat__num" id="statBugs">0</div>
+            <div class="stat__label">черновиков</div>
+          </div>
+        </div>
+        <div class="sidebarCard__hint">
+          Данные хранятся локально в <span class="mono">localStorage</span>.
+        </div>
+      </section>
+
+      <footer class="sidebarFooter">
+        <div class="muted">Оффлайн-дашборд для QA</div>
+        <div class="muted">v1 • HTML/CSS/JS</div>
+      </footer>
+    </aside>
+
+    <!-- Main content -->
+    <main class="main" id="main" tabindex="-1">
+      <!-- Module 1: Bug report generator -->
+      <section class="page is-active" data-page="bug-generator" aria-labelledby="bugTitle">
+        <div class="pageHead">
+          <h1 id="bugTitle">Генератор баг-репорта</h1>
+          <p class="pageHead__sub">Заполни форму — получи структурированный баг-репорт. Обязательные поля валидируются. Есть копирование и скачивание.</p>
+        </div>
+
+        <div class="grid2">
+          <article class="card">
+            <div class="card__head">
+              <h2 class="card__title">Форма</h2>
+              <span class="badge badge--info">Валидация</span>
+            </div>
+
+            <form id="bugForm" class="form" novalidate>
+              <div class="formRow">
+                <label class="field">
+                  <span class="field__label">Проект <span class="req">*</span></span>
+                  <input id="bugProject" name="bugProject" type="text" placeholder="Например: Burgershop / PhotoStudio" required minlength="2" />
+                  <span class="field__error" data-error-for="bugProject"></span>
+                </label>
+
+                <label class="field">
+                  <span class="field__label">Окружение <span class="req">*</span></span>
+                  <input id="bugEnv" name="bugEnv" type="text" placeholder="OS / Browser / Build / Device" required minlength="3" />
+                  <span class="field__error" data-error-for="bugEnv"></span>
+                </label>
+              </div>
+
+              <label class="field">
+                <span class="field__label">Заголовок (Summary) <span class="req">*</span></span>
+                <input id="bugSummary" name="bugSummary" type="text" placeholder="Кратко: где и что происходит" required minlength="5" />
+                <span class="field__help">Рекомендуемый формат: <span class="mono">[Модуль] Действие — Проблема</span></span>
+                <span class="field__error" data-error-for="bugSummary"></span>
+              </label>
+
+              <div class="formRow">
+                <label class="field">
+                  <span class="field__label">Severity <span class="req">*</span></span>
+                  <select id="bugSeverity" name="bugSeverity" required>
+                    <option value="" selected disabled>Выбери…</option>
+                    <!-- оставляем как есть: JS/тексты ожидают эти значения -->
+                    <option value="Critical">Critical</option>
+                    <option value="Major">Major</option>
+                    <option value="Average">Average</option>
+                    <option value="Minor">Minor</option>
+                    <option value="Enhancement">Enhancement</option>
+                  </select>
+                  <span class="field__help">Severity = влияние на продукт/функцию.</span>
+                  <span class="field__error" data-error-for="bugSeverity"></span>
+                </label>
+
+                <label class="field">
+                  <span class="field__label">Priority <span class="req">*</span></span>
+                  <select id="bugPriority" name="bugPriority" required>
+                    <option value="" selected disabled>Выбери…</option>
+                    <!-- ВАЖНО: функциональность не меняем, поэтому значения P0–P3 сохраняем.
+                         UI/термины исправляем через подписи/лейблы (можно стилями/подсказкой). -->
+                    <option value="P0">P0 — срочно</option>
+                    <option value="P1">P1 — высокий</option>
+                    <option value="P2">P2 — средний</option>
+                    <option value="P3">P3 — низкий</option>
+                  </select>
+                  <span class="field__help">Priority = срочность исправления.</span>
+                  <span class="field__error" data-error-for="bugPriority"></span>
+                </label>
+              </div>
+
+              <label class="field">
+                <span class="field__label">Шаги воспроизведения <span class="req">*</span></span>
+                <textarea id="bugSteps" name="bugSteps" rows="5" placeholder="1) ...&#10;2) ...&#10;3) ..." required minlength="10"></textarea>
+                <span class="field__help">Подсказка: каждый шаг — отдельное действие (Open / Click / Enter / Select).</span>
+                <span class="field__error" data-error-for="bugSteps"></span>
+              </label>
+
+              <div class="formRow">
+                <label class="field">
+                  <span class="field__label">Фактический результат <span class="req">*</span></span>
+                  <textarea id="bugActual" name="bugActual" rows="3" placeholder="Что происходит сейчас" required minlength="3"></textarea>
+                  <span class="field__error" data-error-for="bugActual"></span>
+                </label>
+
+                <label class="field">
+                  <span class="field__label">Ожидаемый результат <span class="req">*</span></span>
+                  <textarea id="bugExpected" name="bugExpected" rows="3" placeholder="Как должно быть" required minlength="3"></textarea>
+                  <span class="field__error" data-error-for="bugExpected"></span>
+                </label>
+              </div>
+
+              <label class="field">
+                <span class="field__label">Вложения (опционально)</span>
+                <input id="bugAttachments" name="bugAttachments" type="text" placeholder="Ссылки на скриншоты/видео/логи (через запятую)" />
+              </label>
+
+              <div class="formActions">
+                <button class="btn" id="generateBugBtn" type="submit">Сгенерировать</button>
+                <button class="btn btn--ghost" id="resetBugBtn" type="button">Сброс</button>
+                <button class="btn btn--ghost" id="saveBugDraftBtn" type="button" title="Сохранить черновик локально">Сохранить черновик</button>
+              </div>
+
+              <div class="formNote muted">
+                <span class="req">*</span> — обязательные поля.
+              </div>
+            </form>
+          </article>
+
+          <article class="card">
+            <div class="card__head">
+              <h2 class="card__title">Результат</h2>
+              <div class="card__headActions">
+                <button class="btn btn--ghost" id="copyBugBtn" type="button" disabled>Копировать</button>
+                <button class="btn btn--ghost" id="downloadBugBtn" type="button" disabled>Скачать .txt</button>
+              </div>
+            </div>
+
+            <div class="output">
+              <pre id="bugOutput" class="output__pre" aria-label="Сформированный баг-репорт"></pre>
+              <div class="output__empty muted" id="bugOutputEmpty">
+                Пока пусто. Заполни форму и нажми <b>Сгенерировать</b>.
+              </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="card__head">
+              <h3 class="card__subtitle">Черновики</h3>
+              <button class="btn btn--ghost" id="clearBugDraftsBtn" type="button">Очистить</button>
+            </div>
+            <div id="bugDraftsList" class="list"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Module 2: Test case checklist -->
+      <section class="page" data-page="testcase-checklist" aria-labelledby="tcTitle">
+        <div class="pageHead">
+          <h1 id="tcTitle">Чек-лист тест-кейсов</h1>
+          <p class="pageHead__sub">Добавляй пункты, отмечай выполнение, удаляй — всё сохраняется в localStorage.</p>
+        </div>
+
+        <div class="grid2">
+          <article class="card">
+            <div class="card__head">
+              <h2 class="card__title">Добавить пункт</h2>
+              <span class="badge badge--ok">localStorage</span>
+            </div>
+
+            <form id="checklistForm" class="form" novalidate>
+              <label class="field">
+                <span class="field__label">Название тест-кейса <span class="req">*</span></span>
+                <input id="tcText" name="tcText" type="text" placeholder="Например: Login — валидация ошибок" required minlength="3" />
+                <span class="field__error" data-error-for="tcText"></span>
+              </label>
+
+              <div class="formRow">
+                <label class="field">
+                  <span class="field__label">Проект</span>
+                  <input id="tcProject" name="tcProject" type="text" placeholder="Burgershop / QuizHour" />
+                </label>
+
+                <label class="field">
+                  <span class="field__label">Тип теста</span>
+                  <select id="tcType" name="tcType">
+                    <option value="Functional" selected>Functional</option>
+                    <option value="UI">UI</option>
+                    <option value="API">API</option>
+                    <option value="Regression">Regression</option>
+                    <option value="Smoke">Smoke</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="formRow">
+                <label class="field">
+                  <span class="field__label">Priority</span>
+                  <select id="tcPriority" name="tcPriority">
+                    <!-- значения не меняем (JS выводит как текст), но делаем внятные подписи -->
+                    <option value="High">High</option>
+                    <option value="Medium" selected>Medium</option>
+                    <option value="Low">Low</option>
+                  </select>
+                  <span class="field__help">Priority тест-кейса = важность выполнения в прогоне.</span>
+                </label>
+
+                <label class="field">
+                  <span class="field__label">Модуль</span>
+                  <input id="tcModule" name="tcModule" type="text" placeholder="Auth / Checkout / Profile" />
+                </label>
+              </div>
+
+              <button class="btn" type="submit">Добавить</button>
+
+              <div class="formNote muted">Подсказка: глобальный поиск сверху ищет по чек-листу и заметкам.</div>
+            </form>
+          </article>
+
+          <article class="card">
+            <div class="card__head">
+              <h2 class="card__title">Список</h2>
+              <div class="card__headActions">
+                <select id="tcFilter" class="select" aria-label="Фильтр чек-листа">
+                  <option value="all" selected>Все</option>
+                  <option value="open">Не выполненные</option>
+                  <option value="done">Выполненные</option>
+                </select>
+                <button class="btn btn--ghost" id="clearChecklistBtn" type="button">Очистить</button>
+              </div>
+            </div>
+
+            <div class="progress" aria-label="Прогресс выполнения">
+              <div class="progress__bar" id="tcProgressBar" style="width:0%"></div>
+            </div>
+            <div class="progress__meta">
+              <span id="tcProgressText" class="muted">0% выполнено</span>
+            </div>
+
+            <div id="checklistList" class="list"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Module 3: Severity & Priority helper -->
+      <section class="page" data-page="severity-helper" aria-labelledby="sevTitle">
+        <div class="pageHead">
+          <h1 id="sevTitle">Помощник Severity и Priority</h1>
+          <p class="pageHead__sub">Выбери Impact и Frequency — получи рекомендацию Severity/Priority и краткое объяснение.</p>
+        </div>
+
+        <div class="grid2">
+          <article class="card">
+            <div class="card__head">
+              <h2 class="card__title">Ввод</h2>
+              <span class="badge badge--info">Правила</span>
+            </div>
+
+            <form id="sevForm" class="form" novalidate>
+              <label class="field">
+                <span class="field__label">Impact <span class="req">*</span></span>
+                <select id="impact" name="impact" required>
+                  <option value="" selected disabled>Выбери…</option>
+                  <option value="blocker">Blocker — блокирует ключевой сценарий</option>
+                  <option value="high">High — сильная деградация, возможен обход</option>
+                  <option value="medium">Medium — частичная деградация</option>
+                  <option value="low">Low — косметика/незначительно</option>
+                </select>
+                <span class="field__error" data-error-for="impact"></span>
+              </label>
+
+              <label class="field">
+                <span class="field__label">Frequency <span class="req">*</span></span>
+                <select id="frequency" name="frequency" required>
+                  <option value="" selected disabled>Выбери…</option>
+                  <option value="always">Always — 100% воспроизводится</option>
+                  <option value="often">Often — часто (≈50–90%)</option>
+                  <option value="sometimes">Sometimes — иногда (≈10–50%)</option>
+                  <option value="rare">Rare — редко (&lt;10%)</option>
+                </select>
+                <span class="field__error" data-error-for="frequency"></span>
+              </label>
+
+              <label class="field">
+                <span class="field__label">Scope (опционально)</span>
+                <select id="scope" name="scope">
+                  <option value="single" selected>Single — один сценарий/пользователь</option>
+                  <option value="many">Many — много пользователей/ключевой поток</option>
+                  <option value="all">All — системно/всем пользователям</option>
+                </select>
+              </label>
+
+              <div class="formActions">
+                <button class="btn" type="submit">Рассчитать</button>
+                <button class="btn btn--ghost" id="sevResetBtn" type="button">Сброс</button>
+              </div>
+            </form>
+          </article>
+
+          <article class="card">
+            <div class="card__head">
+              <h2 class="card__title">Рекомендация</h2>
+              <span class="badge badge--ok">Подсказка</span>
+            </div>
+
+            <div class="recommend">
+              <div class="recommend__row">
+                <div class="recommend__item">
+                  <div class="recommend__label">Severity</div>
+                  <div class="recommend__value" id="sevOut">—</div>
+                </div>
+                <div class="recommend__item">
+                  <div class="recommend__label">Priority</div>
+                  <div class="recommend__value" id="prioOut">—</div>
+                </div>
+              </div>
+
+              <div class="divider"></div>
+
+              <div class="recommend__label">Пояснение</div>
+              <div class="recommend__text" id="sevExplanation">
+                Выбери <b>Impact</b> и <b>Frequency</b>, затем нажми <b>Рассчитать</b>.
+              </div>
+
+              <div class="divider"></div>
+
+              <div class="recommend__label">Шаблон заметки</div>
+              <div class="hintBox">
+                <div class="muted">Можно скопировать и вставить в баг-репорт/комментарий:</div>
+                <pre id="sevTemplate" class="monoBlock">Impact: —
+Frequency: —
+Suggested: Severity — / Priority —</pre>
+                <button class="btn btn--ghost" id="copySevTemplateBtn" type="button">Копировать</button>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Module 4: Metrics calculator -->
+      <section class="page" data-page="metrics" aria-labelledby="metricsTitle">
+        <div class="pageHead">
+          <h1 id="metricsTitle">Метрики</h1>
+          <p class="pageHead__sub">Pass Rate, Fail Rate и распределение дефектов по severity (проценты + итоги).</p>
+        </div>
+
+        <div class="grid2">
+          <article class="card">
+            <div class="card__head">
+              <h2 class="card__title">Pass Rate</h2>
+              <span class="badge badge--info">Проценты</span>
+            </div>
+
+            <form id="passRateForm" class="form" novalidate>
+              <div class="formRow">
+                <label class="field">
+                  <span class="field__label">Всего тестов <span class="req">*</span></span>
+                  <input id="mTotal" name="mTotal" type="number" min="0" step="1" placeholder="Например: 120" required />
+                  <span class="field__error" data-error-for="mTotal"></span>
+                </label>
+
+                <label class="field">
+                  <span class="field__label">Пройдено (Passed) <span class="req">*</span></span>
+                  <input id="mPassed" name="mPassed" type="number" min="0" step="1" placeholder="Например: 98" required />
+                  <span class="field__error" data-error-for="mPassed"></span>
+                </label>
+              </div>
+
+              <div class="formRow">
+                <label class="field">
+                  <span class="field__label">Провалено (Failed)</span>
+                  <input id="mFailed" name="mFailed" type="number" min="0" step="1" placeholder="Опционально (можно оставить пустым)" />
+                </label>
+
+                <label class="field">
+                  <span class="field__label">Blocked / Skipped</span>
+                  <input id="mBlocked" name="mBlocked" type="number" min="0" step="1" placeholder="Опционально" />
+                </label>
+              </div>
+
+              <div class="formActions">
+                <button class="btn" type="submit">Рассчитать</button>
+                <button class="btn btn--ghost" id="passResetBtn" type="button">Сброс</button>
+              </div>
+            </form>
+
+            <div class="resultGrid" aria-label="Результаты Pass Rate">
+              <div class="result">
+                <div class="result__label">Pass Rate</div>
+                <div class="result__value" id="outPass">—</div>
+              </div>
+              <div class="result">
+                <div class="result__label">Fail Rate</div>
+                <div class="result__value" id="outFail">—</div>
+              </div>
+              <div class="result">
+                <div class="result__label">Execution Rate</div>
+                <div class="result__value" id="outExec">—</div>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card__head">
+              <h2 class="card__title">Дефекты по Severity</h2>
+              <span class="badge badge--ok">Распределение</span>
+            </div>
+
+            <form id="defectsForm" class="form" novalidate>
+              <div class="formRow">
+                <label class="field">
+                  <span class="field__label">Critical</span>
+                  <input id="dCritical" type="number" min="0" step="1" value="0" />
+                </label>
+                <label class="field">
+                  <span class="field__label">Major</span>
+                  <input id="dMajor" type="number" min="0" step="1" value="0" />
+                </label>
+              </div>
+
+              <div class="formRow">
+                <label class="field">
+                  <span class="field__label">Average</span>
+                  <input id="dAverage" type="number" min="0" step="1" value="0" />
+                </label>
+                <label class="field">
+                  <span class="field__label">Minor</span>
+                  <input id="dMinor" type="number" min="0" step="1" value="0" />
+                </label>
+              </div>
+
+              <label class="field">
+                <span class="field__label">Enhancement</span>
+                <input id="dEnh" type="number" min="0" step="1" value="0" />
+              </label>
+
+              <div class="formActions">
+                <button class="btn" type="submit">Рассчитать</button>
+                <button class="btn btn--ghost" id="defResetBtn" type="button">Сброс</button>
+              </div>
+            </form>
+
+            <div class="divider"></div>
+
+            <div class="resultGrid" aria-label="Результаты дефектов">
+              <div class="result">
+                <div class="result__label">Всего дефектов</div>
+                <div class="result__value" id="outDefTotal">—</div>
+              </div>
+              <div class="result">
+                <div class="result__label">Critical %</div>
+                <div class="result__value" id="outDefCrit">—</div>
+              </div>
+              <div class="result">
+                <div class="result__label">Major %</div>
+                <div class="result__value" id="outDefMaj">—</div>
+              </div>
+              <div class="result">
+                <div class="result__label">Avg + Minor %</div>
+                <div class="result__value" id="outDefOther">—</div>
+              </div>
+            </div>
+
+            <div class="muted" style="margin-top:10px;">
+              Подходит для Quality Report: распределение дефектов в процентах.
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Module 5: Notes manager -->
+      <section class="page" data-page="notes" aria-labelledby="notesTitle">
+        <div class="pageHead">
+          <h1 id="notesTitle">Заметки QA</h1>
+          <p class="pageHead__sub">Добавление, редактирование, удаление и поиск. Всё сохраняется в localStorage.</p>
+        </div>
+
+        <div class="grid2">
+          <article class="card">
+            <div class="card__head">
+              <h2 class="card__title">Новая заметка</h2>
+              <span class="badge badge--ok">CRUD</span>
+            </div>
+
+            <form id="noteForm" class="form" novalidate>
+              <label class="field">
+                <span class="field__label">Заголовок <span class="req">*</span></span>
+                <input id="noteTitle" name="noteTitle" type="text" placeholder="Например: Чек-лист API / SQL шпаргалка" required minlength="3" />
+                <span class="field__error" data-error-for="noteTitle"></span>
+              </label>
+
+              <div class="formRow">
+                <label class="field">
+                  <span class="field__label">Тег</span>
+                  <input id="noteTag" name="noteTag" type="text" placeholder="api / ui / sql / security" />
+                </label>
+                <label class="field">
+                  <span class="field__label">Важность</span>
+                  <select id="noteLevel" name="noteLevel">
+                    <option value="normal" selected>Обычная</option>
+                    <option value="important">Важная</option>
+                    <option value="critical">Критичная</option>
+                  </select>
+                </label>
+              </div>
+
+              <label class="field">
+                <span class="field__label">Текст <span class="req">*</span></span>
+                <textarea id="noteBody" name="noteBody" rows="7" placeholder="Пиши тезисно: пункты, команды, примеры…" required minlength="5"></textarea>
+                <span class="field__error" data-error-for="noteBody"></span>
+              </label>
+
+              <div class="formActions">
+                <button class="btn" type="submit" id="noteSaveBtn">Сохранить</button>
+                <button class="btn btn--ghost" type="button" id="noteCancelEditBtn" disabled>Отменить редактирование</button>
+              </div>
+            </form>
+          </article>
+
+          <article class="card">
+            <div class="card__head">
+              <h2 class="card__title">Список заметок</h2>
+              <div class="card__headActions">
+                <input id="notesSearch" class="input" type="search" placeholder="Поиск по заметкам…" />
+                <select id="notesFilter" class="select" aria-label="Фильтр важности">
+                  <option value="all" selected>Все</option>
+                  <option value="critical">Критичные</option>
+                  <option value="important">Важные</option>
+                  <option value="normal">Обычные</option>
+                </select>
+                <button class="btn btn--ghost" id="clearNotesBtn" type="button">Очистить</button>
+              </div>
+            </div>
+
+            <div id="notesList" class="list"></div>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
